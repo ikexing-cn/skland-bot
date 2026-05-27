@@ -21,11 +21,12 @@ export function createCommand(ctx: Context, def: CommandDef) {
 
   cmd.config._aliases = def.aliases ?? []
   cmd.config._scope = def.scope ?? 'both'
-  cmd.config._internal = def.hidden ?? false
 
-  if (def.authority != null) {
+  if (def.hidden)
+    cmd.hidden()
+
+  if (def.authority != null)
     cmd.config.authority = def.authority
-  }
 
   if (def.usage) {
     for (const u of def.usage)

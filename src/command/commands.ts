@@ -207,6 +207,9 @@ export function registerAllCommands(ctx: Context) {
     handler: (_session, [groupId]) => groupDelHandler(ctx, groupId!),
   })
 
+  // 隐藏 skland.group 父命令
+  ;(ctx as any).command('skland.group').hidden()
+
   // ─── 管理员命令 ───────
 
   ctx.command('skland.admin', '管理员操作')

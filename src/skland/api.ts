@@ -1,16 +1,12 @@
+import type { AttendanceResponse, BindingResponse } from './types'
 import { signedRequest } from './sign'
 
 const SK_BASE = 'https://zonai.skland.com'
 
-export const CHECKIN_MAP: Record<string, string> = {
-  arknights: '1',
-  endfield: '3',
-}
-
 export function getBindings(
   cred: string,
   signToken: string,
-): Promise<any> {
+): Promise<BindingResponse> {
   return signedRequest(cred, signToken, `${SK_BASE}/api/v1/game/player/binding`, 'GET')
 }
 
@@ -19,7 +15,7 @@ export function signAttendance(
   signToken: string,
   uid: string,
   gameId: string,
-): Promise<any> {
+): Promise<AttendanceResponse> {
   return signedRequest(
     cred,
     signToken,
@@ -34,7 +30,7 @@ export function signEndfield(
   signToken: string,
   roleId: string,
   serverId: string,
-): Promise<any> {
+): Promise<AttendanceResponse> {
   return signedRequest(
     cred,
     signToken,
@@ -50,7 +46,7 @@ export function signCheckin(
   cred: string,
   signToken: string,
   gameId: string,
-): Promise<any> {
+): Promise<AttendanceResponse> {
   return signedRequest(
     cred,
     signToken,

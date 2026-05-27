@@ -1,8 +1,7 @@
 import type { Context } from 'koishi'
+import { getEncryptionKey } from '../config'
 import { decrypt } from '../crypto'
-import { getBindings } from '../skland/api'
-import { getCredAndSignToken } from '../skland/auth'
-import { parseBindings } from '../skland/parser'
+import { resolveAuthAndBindings } from '../skland/auth'
 
 export async function refreshHandler(
   ctx: Context,
@@ -13,7 +12,7 @@ export async function refreshHandler(
     return '❌ 你还没有绑定 Token'
   }
 
-  const encKey: string = (ctx.config as any)?.encryptionKey ?? process.env.SKLAND_ENCRYPTION_KEY ?? ''
+  const encKey = getEncryptionKey(ctx)
   let rawToken: string
   try {
     rawToken = decrypt(user[0].skland_token as string, encKey)
@@ -22,17 +21,12 @@ export async function refreshHandler(
     return '❌ Token 解密失败，请重新绑定'
   }
 
-  const auth = await getCredAndSignToken(rawToken)
-  if (!auth) {
+  const pipeline = await resolveAuthAndBindings(rawToken)
+  if (!pipeline)
     return '❌ Token 已过期，请重新绑定'
-  }
-
-  const bindings = await getBindings(auth.cred, auth.signToken)
-  if (bindings.code !== 0) {
+  const { bindings, accounts: allAccounts } = pipeline
+  if (bindings.code !== 0)
     return `❌ 获取绑定列表失败: ${bindings.message ?? ''}`
-  }
-
-  const allAccounts = parseBindings(bindings)
   const existing = await ctx.database.get('skland_account', { user_id: userId })
   const existingMap = new Map(existing.map(a => [a.account_key, a]))
 

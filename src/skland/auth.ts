@@ -1,4 +1,6 @@
-import type { ApiResponse, CredResponseData, GrantResponseData } from './types'
+import type { ApiResponse, BindingResponse, CredResponseData, GrantResponseData, ParsedAccount } from './types'
+import { getBindings } from './api'
+import { parseBindings } from './parser'
 
 const AS_BASE = 'https://as.hypergryph.com'
 const SK_BASE = 'https://zonai.skland.com'
@@ -8,6 +10,12 @@ const UA = 'Skland/1.5.1 (com.hypergryph.skland; build:100501001; Android 34; ) 
 export interface AuthResult {
   cred: string
   signToken: string
+}
+
+export interface AuthPipelineResult {
+  auth: AuthResult
+  bindings: BindingResponse
+  accounts: ParsedAccount[]
 }
 
 export async function getCredAndSignToken(input: string): Promise<AuthResult | null> {
@@ -51,4 +59,13 @@ export async function getCredAndSignToken(input: string): Promise<AuthResult | n
   catch {}
 
   return null
+}
+
+export async function resolveAuthAndBindings(rawToken: string): Promise<AuthPipelineResult | null> {
+  const auth = await getCredAndSignToken(rawToken)
+  if (!auth)
+    return null
+
+  const bindings = await getBindings(auth.cred, auth.signToken)
+  return { auth, bindings, accounts: parseBindings(bindings) }
 }

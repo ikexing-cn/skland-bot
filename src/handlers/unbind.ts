@@ -1,7 +1,7 @@
 import type { Context } from 'koishi'
-import { getBindings } from '../skland/api'
-import { getCredAndSignToken } from '../skland/auth'
-import { parseBindings } from '../skland/parser'
+import { getEncryptionKey } from '../config'
+import { decrypt } from '../crypto'
+import { resolveAuthAndBindings } from '../skland/auth'
 
 export async function unbindHandler(
   ctx: Context,
@@ -27,15 +27,15 @@ export async function unbindHandler(
   if (!code)
     return '❌ 无效游戏名，请使用 arknights 或 endfield'
 
-  const auth = await getCredAndSignToken(user[0].skland_token)
-  if (!auth)
+  const encKey = getEncryptionKey(ctx)
+  const rawToken = decrypt(user[0].skland_token, encKey)
+  const pipeline = await resolveAuthAndBindings(rawToken)
+  if (!pipeline)
     return '❌ Token 已过期，请重新绑定'
-
-  const bindings = await getBindings(auth.cred, auth.signToken)
+  const { bindings, accounts: allAccounts } = pipeline
   if (bindings.code !== 0)
     return '❌ 获取绑定列表失败'
 
-  const allAccounts = parseBindings(bindings)
   const targetKeys = allAccounts.filter(a => a.app_code === code).map(a => a.account_key)
 
   // 从 DB 中删除这些 account

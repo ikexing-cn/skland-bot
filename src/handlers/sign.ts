@@ -1,9 +1,10 @@
 import type { Context } from 'koishi'
 import type { SignOutcome } from '../types'
+import { getEncryptionKey } from '../config'
 import { decrypt } from '../crypto'
-import { CHECKIN_MAP, getBindings, signAttendance, signCheckin, signEndfield } from '../skland/api'
-import { getCredAndSignToken } from '../skland/auth'
-import { parseBindings } from '../skland/parser'
+import { signAttendance, signCheckin, signEndfield } from '../skland/api'
+import { resolveAuthAndBindings } from '../skland/auth'
+import { CHECKIN_MAP } from '../skland/types'
 
 function fmtAwards(awards: any[] | undefined): string {
   if (!awards?.length)
@@ -34,7 +35,7 @@ export async function signHandler(
   if (!user.length || !user[0].skland_token)
     return '❌ 你还没有绑定 Token，请使用 /skland bind <token>'
 
-  const encKey: string = (ctx.config as any)?.encryptionKey ?? process.env.SKLAND_ENCRYPTION_KEY ?? ''
+  const encKey = getEncryptionKey(ctx)
   let rawToken: string
   try {
     rawToken = decrypt(user[0].skland_token, encKey)
@@ -43,15 +44,13 @@ export async function signHandler(
     return '❌ Token 解密失败，请重新绑定'
   }
 
-  const auth = await getCredAndSignToken(rawToken)
-  if (!auth)
+  const pipeline = await resolveAuthAndBindings(rawToken)
+  if (!pipeline)
     return '❌ Token 已过期，请使用 /skland bind 重新绑定'
+  const { auth, bindings, accounts: allAccounts } = pipeline
+  if (bindings.code !== 0)
+    return `❌ 获取绑定列表失败: ${bindings.message ?? ''}`
 
-  const bindingsRes = await getBindings(auth.cred, auth.signToken)
-  if (bindingsRes.code !== 0)
-    return `❌ 获取绑定列表失败: ${bindingsRes.message ?? ''}`
-
-  const allAccounts = parseBindings(bindingsRes)
   if (!allAccounts.length)
     return '此 Token 未绑定任何游戏'
 

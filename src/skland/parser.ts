@@ -1,6 +1,5 @@
 import type { ParsedAccount } from './types'
-import { CHECKIN_MAP } from './api'
-import { makeAttendanceId, makeCheckinId, makeEndfieldRoleId } from './types'
+import { CHECKIN_MAP, makeAttendanceId, makeCheckinId, makeEndfieldRoleId } from './types'
 
 export function parseBindings(data: any): ParsedAccount[] {
   const accounts: ParsedAccount[] = []

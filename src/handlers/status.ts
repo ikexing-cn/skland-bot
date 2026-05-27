@@ -1,4 +1,5 @@
 import type { Context } from 'koishi'
+import type { SklandAccount } from '../database/schema'
 
 export async function statusHandler(
   ctx: Context,
@@ -9,8 +10,8 @@ export async function statusHandler(
     return '❌ 你还没有绑定 Token，请使用 /skland bind <token>'
 
   const dbAccounts = await ctx.database.get('skland_account', { user_id: userId })
-  const gameNames = [...new Set(dbAccounts.map((a: any) => a.app_name as string))]
-  const enabled = dbAccounts.filter((a: any) => a.enabled).length
+  const gameNames = [...new Set(dbAccounts.map((a: SklandAccount) => a.app_name))]
+  const enabled = dbAccounts.filter((a: SklandAccount) => a.enabled).length
   const total = dbAccounts.length
 
   const lines: string[] = ['📊 绑定状态']
@@ -19,8 +20,8 @@ export async function statusHandler(
     lines.push(`  绑定时间: ${new Date(created * 1000).toLocaleDateString('zh-CN')}`)
 
   for (const appName of gameNames) {
-    const gameAccounts = dbAccounts.filter((a: any) => a.app_name === appName)
-    const en = gameAccounts.filter((a: any) => a.enabled).length
+    const gameAccounts = dbAccounts.filter((a: SklandAccount) => a.app_name === appName)
+    const en = gameAccounts.filter((a: SklandAccount) => a.enabled).length
     lines.push(`  ${appName}: ${en}/${gameAccounts.length} 已启用`)
   }
   lines.push(`  总计: ${enabled}/${total} 已启用`)

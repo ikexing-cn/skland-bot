@@ -5,7 +5,7 @@ plugins:
   http: {}
   help: {}
   ./lib:
-    encryptionKey: "<64位hex密钥，可用 openssl rand -hex 32 生成>"
+    encryptionKey: <64位hex密钥，可用 openssl rand -hex 32 生成>
     adminUsers:
-      - "milky:<你的QQ号>"
+      - 'milky:<你的QQ号>'
     signTime: '04:00'

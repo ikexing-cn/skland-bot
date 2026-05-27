@@ -1,22 +1,27 @@
 import type { Context } from 'koishi'
 
-/**
- * 权限继承树。
- * 父权限包含所有子权限。
- * 例如：'admin' 包含 'manage_users', 'signall', 'basic'
- */
+const Perm = {
+  Admin: 'admin',
+  ManageUsers: 'manage_users',
+  SignAll: 'signall',
+  Basic: 'basic',
+  Sign: 'skland.sign',
+  Bind: 'skland.bind',
+  Toggle: 'skland.toggle',
+  Unbind: 'skland.unbind',
+  Accounts: 'skland.accounts',
+  Refresh: 'skland.refresh',
+  Status: 'skland.status',
+} as const
+
+const BasicPerms = [Perm.Sign, Perm.Bind, Perm.Toggle, Perm.Unbind, Perm.Accounts, Perm.Refresh, Perm.Status]
+
 const PERMISSION_TREE: Record<string, string[]> = {
-  admin: ['manage_users', 'signall', 'basic'],
-  basic: [
-    'skland.sign',
-    'skland.bind',
-    'skland.toggle',
-    'skland.unbind',
-    'skland.accounts',
-    'skland.refresh',
-    'skland.status',
-  ],
+  [Perm.Admin]: [Perm.ManageUsers, Perm.SignAll, Perm.Basic],
+  [Perm.Basic]: BasicPerms,
 }
+
+type DB = Context['database']
 
 function flattenTree(): string[] {
   const all = new Set<string>()
@@ -28,16 +33,17 @@ function flattenTree(): string[] {
     if (children)
       children.forEach(walk)
   }
-  for (const key of Object.keys(PERMISSION_TREE)) {
+  for (const key of Object.keys(PERMISSION_TREE))
     walk(key)
-  }
   return [...all]
 }
 
 export const ALL_PERMISSIONS = flattenTree()
 
+export { BasicPerms }
+
 export async function checkAny(
-  db: any,
+  db: DB,
   userId: string,
   permissions: string[],
 ): Promise<boolean> {
@@ -49,17 +55,14 @@ export async function checkAny(
 }
 
 export async function checkPermission(
-  db: any,
+  db: DB,
   userId: string,
   permission: string,
 ): Promise<boolean> {
   if (!permission)
     return true
 
-  const rows = await db.get('skland_permission', {
-    user_id: userId,
-    permission,
-  })
+  const rows = await db.get('skland_permission', { user_id: userId, permission })
   if (rows.length > 0)
     return true
 
@@ -74,15 +77,12 @@ export async function checkPermission(
 }
 
 export async function grantPermission(
-  db: any,
+  db: DB,
   userId: string,
   permission: string,
   grantedBy: string,
 ): Promise<void> {
-  const existing = await db.get('skland_permission', {
-    user_id: userId,
-    permission,
-  })
+  const existing = await db.get('skland_permission', { user_id: userId, permission })
   if (existing.length > 0)
     return
 
@@ -95,23 +95,18 @@ export async function grantPermission(
 }
 
 export async function revokePermission(
-  db: any,
+  db: DB,
   userId: string,
   permission: string,
 ): Promise<void> {
-  await db.remove('skland_permission', {
-    user_id: userId,
-    permission,
-  })
+  await db.remove('skland_permission', { user_id: userId, permission })
 }
 
 export async function getUserPermissions(
-  db: any,
+  db: DB,
   userId: string,
 ): Promise<string[]> {
-  const rows = await db.get('skland_permission', {
-    user_id: userId,
-  })
+  const rows = await db.get('skland_permission', { user_id: userId })
   return rows.map((r: any) => r.permission)
 }
 
@@ -120,11 +115,9 @@ export async function seedAdminPermissions(
   adminUsers: string[],
 ): Promise<void> {
   for (const raw of adminUsers) {
-    // 去掉平台前缀，session.userId 返回裸 QQ 号
     const userId = raw.replace(/^milky:/, '').replace(/^onebot:/, '')
-    if (!await checkPermission(ctx.database, userId, 'admin')) {
-      await grantPermission(ctx.database, userId, 'admin', 'system')
-      // 同时设置 Koishi 内置 authority 级别，供 help 同步检查
+    if (!await checkPermission(ctx.database, userId, Perm.Admin)) {
+      await grantPermission(ctx.database, userId, Perm.Admin, 'system')
       await ctx.database.set('user', userId, { authority: 4 })
       ctx.logger('skland').info(`已授予管理员权限: ${userId}`)
     }

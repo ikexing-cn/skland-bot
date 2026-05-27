@@ -2,7 +2,6 @@ import type { Context, Session } from 'koishi'
 import type { BackendConfig } from './config'
 import MilkyBot from 'koishi-plugin-adapter-milky'
 import { registerAllCommands } from './command/commands'
-import { getSubcommandMetas } from './command/registry'
 import { validateConfig } from './config'
 import { seedAdminPermissions } from './database/permission'
 import { defineSchema } from './database/schema'
@@ -33,6 +32,8 @@ export function apply(ctx: Context, config: BackendConfig) {
       return
     return await session.execute('help skland', true)
   })
+  // 标记 skland.帮助 为内部命令，不在 help 中显示
+  ;(ctx as any).command('skland.帮助').config._internal = true
 
   // ─── 中间件 1：全局 help 仅限私聊 ───────
   ctx.middleware(async (session, next) => {
@@ -64,27 +65,50 @@ export function apply(ctx: Context, config: BackendConfig) {
     if (command.name !== 'skland')
       return
 
-    // 保存并清空 children（同步，必须在 await 之前，阻止 formatCommands 渲染内置列表）
     command._savedChildren = command._savedChildren || [...command.children]
     command.children.length = 0
 
-    // 手动生成子命令列表（admin 命令默认隐藏，需主动 help skland.admin）
-    const subs = getSubcommandMetas('skland')
-    const filtered = subs.filter(s => !s.name.startsWith('skland.admin.'))
+    const userId = session.userId
+    const EXCLUDE = new Set(['skland.group', 'skland.帮助'])
+    const children = command._savedChildren as any[]
 
-    if (filtered.length) {
-      output.push('可用的子指令有：')
-      for (const sub of filtered) {
-        const displayName = `/${sub.name.replace(/\./g, ' ')}`
+    // 先从 DB 读 authority 再 append 分组命令
+    const render = (isAdmin: boolean) => {
+      const visible = children.filter((c: any) => !c.config?._internal && !EXCLUDE.has(c.name))
+      const userCmds = visible.filter((c: any) => !c.name.startsWith('skland.admin'))
+      const adminCmds = visible.filter((c: any) => c.name.startsWith('skland.admin'))
+
+      function formatCmd(child: any) {
+        const displayName = `/${child.name.replace(/\./g, ' ')}`
         output.push(`  ${displayName}`)
-        const desc = session.text([`commands.${sub.name}.description`, ''])
+        const desc = session.text([`commands.${child.name}.description`, ''])
         if (desc && desc !== 'undefined')
           output.push(`    ${desc}`)
-        if (sub.aliases.length)
-          output.push(`    [别名：${sub.aliases.join('、')}]`)
-        if (sub.scope === 'private')
+        if (child.config?._aliases?.length)
+          output.push(`    [别名：${child.config._aliases.join('、')}]`)
+        if (child.config?._scope === 'private')
           output.push('    [仅限私聊]')
       }
+
+      if (userCmds.length) {
+        output.push('📋 用户命令：')
+        userCmds.forEach(formatCmd)
+      }
+
+      if (isAdmin && adminCmds.length) {
+        output.push('')
+        output.push('🔧 管理命令：')
+        adminCmds.forEach(formatCmd)
+      }
+    }
+
+    if (userId) {
+      ctx.database.get('user', userId, ['authority'])
+        .then((rows: any) => render(rows[0]?.authority >= 3))
+        .catch(() => render(false))
+    }
+    else {
+      render(false)
     }
   })
 

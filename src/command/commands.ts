@@ -24,10 +24,8 @@ import { statusHandler } from '../handlers/status'
 import { toggleHandler } from '../handlers/toggle'
 import { unbindHandler } from '../handlers/unbind'
 import { createCommand } from './factory'
-import { registerMeta } from './registry'
 
 export function registerAllCommands(ctx: Context) {
-  // 注册父命令以便 help skland
   ctx.command('skland', '森空岛签到工具').alias('森空岛').usage('快速上手：\n  1. /skland bind <token>         绑定鹰角通行证\n  2. /skland login-phone <手机号>  手机号登录\n  3. /skland login-qr             扫码登录\n  4. /skland refresh              同步角色列表\n  5. /skland sign                 执行签到')
 
   // ─── 用户命令 ───────
@@ -53,7 +51,7 @@ export function registerAllCommands(ctx: Context) {
   createCommand(ctx, {
     name: 'skland.bind',
     aliases: ['绑定'],
-    description: '绑定森空岛鹰角通行证 Token',
+    description: '绑定鹰角通行证 Token',
     permission: 'skland.bind',
     scope: 'private',
     args: '<token:text> [game]',
@@ -79,8 +77,8 @@ export function registerAllCommands(ctx: Context) {
     scope: 'both',
     args: '<input:text>',
     usage: [
-      '首次调用：发送手机号，如 /skland login-phone 13800138000',
-      '收到验证码后：直接发验证码，如 /skland login-phone 123456',
+      '首次调用：发送手机号',
+      '收到验证码后：直接发验证码',
     ],
     example: [
       '/skland login-phone 13800138000',
@@ -176,7 +174,7 @@ export function registerAllCommands(ctx: Context) {
     handler: session => statusHandler(ctx, session.userId!),
   })
 
-  // ─── 群组管理命令 ───────
+  // ─── 群组管理命令（内部，不显示在 help）───────
 
   createCommand(ctx, {
     name: 'skland.group.accept',
@@ -184,6 +182,7 @@ export function registerAllCommands(ctx: Context) {
     description: '将当前群加入白名单',
     permission: 'manage_users',
     scope: 'both',
+    internal: true,
     handler: session => groupAcceptHandler(ctx, session),
   })
 
@@ -192,6 +191,7 @@ export function registerAllCommands(ctx: Context) {
     description: '将指定群号加入白名单',
     permission: 'manage_users',
     scope: 'private',
+    internal: true,
     args: '<group_id:text>',
     handler: (session, [groupId]) => groupAddHandler(ctx, session.userId!, groupId!),
   })
@@ -202,7 +202,8 @@ export function registerAllCommands(ctx: Context) {
     description: '列出所有已授权的群',
     permission: 'manage_users',
     scope: 'both',
-    handler: _session => groupListHandler(ctx),
+    internal: true,
+    handler: () => groupListHandler(ctx),
   })
 
   createCommand(ctx, {
@@ -210,6 +211,7 @@ export function registerAllCommands(ctx: Context) {
     description: '从白名单移除指定群',
     permission: 'manage_users',
     scope: 'both',
+    internal: true,
     args: '<group_id:text>',
     handler: (_session, [groupId]) => groupDelHandler(ctx, groupId!),
   })
@@ -217,7 +219,6 @@ export function registerAllCommands(ctx: Context) {
   // ─── 管理员命令 ───────
 
   ctx.command('skland.admin', '管理员操作')
-  registerMeta({ name: 'skland.admin', aliases: [], scope: 'both' })
 
   createCommand(ctx, {
     name: 'skland.admin.list',
@@ -225,7 +226,7 @@ export function registerAllCommands(ctx: Context) {
     description: '列出所有已绑定用户',
     permission: 'manage_users',
     scope: 'both',
-    handler: session => adminListHandler(ctx, session.userId!),
+    handler: () => adminListHandler(ctx),
   })
 
   createCommand(ctx, {
@@ -252,7 +253,7 @@ export function registerAllCommands(ctx: Context) {
     description: '为所有已绑定的用户手动签到',
     permission: 'signall',
     scope: 'both',
-    handler: session => adminSignallHandler(ctx, session.userId!),
+    handler: () => adminSignallHandler(ctx),
   })
 
   createCommand(ctx, {
@@ -288,6 +289,6 @@ export function registerAllCommands(ctx: Context) {
     description: '检查系统运行状态',
     permission: 'manage_users',
     scope: 'both',
-    handler: session => adminHealthHandler(ctx, session.userId!),
+    handler: () => adminHealthHandler(ctx),
   })
 }

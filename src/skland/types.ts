@@ -80,6 +80,20 @@ export interface SignResponseData {
   awards?: Award[]
 }
 
+export interface BindingResponse {
+  code: number
+  message?: string
+  data?: {
+    list?: GameItem[]
+  }
+}
+
+export interface AttendanceResponse {
+  code: number
+  message?: string
+  data?: SignResponseData
+}
+
 // ─── 签名配置 ───────────────────────────
 
 export interface HeaderCA {

@@ -28,3 +28,11 @@ export function validateConfig(config: BackendConfig, ctx: Context): boolean {
   }
   return true
 }
+
+export function getEncryptionKey(ctx: Context): string {
+  return (ctx.config as any)?.encryptionKey ?? process.env.SKLAND_ENCRYPTION_KEY ?? ''
+}
+
+export function getSignTime(ctx: Context): string {
+  return (ctx.config as any)?.signTime ?? '04:00'
+}

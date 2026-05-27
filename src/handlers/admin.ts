@@ -1,8 +1,9 @@
 import type { Context } from 'koishi'
+import { getEncryptionKey } from '../config'
 import { getUserPermissions, grantPermission, revokePermission } from '../database/permission'
 import { signHandler } from './sign'
 
-export async function adminListHandler(ctx: Context, _userId: string): Promise<string> {
+export async function adminListHandler(ctx: Context): Promise<string> {
   const users = await ctx.database.get('user', {}, ['id', 'skland_token', 'skland_created_at'])
   const lines: string[] = ['📋 所有绑定用户']
   for (const u of users) {
@@ -37,7 +38,7 @@ export async function adminAddHandler(
     return '❌ Token 无效'
   }
 
-  const encKey: string = (ctx.config as any)?.encryptionKey ?? process.env.SKLAND_ENCRYPTION_KEY ?? ''
+  const encKey = getEncryptionKey(ctx)
   const tokenEnc = encrypt(token, encKey)
   const userId = `milky:${qq}`
   await ctx.database.set('user', userId, { skland_token: tokenEnc } as any)
@@ -61,7 +62,7 @@ export async function adminDelHandler(
   return `✅ 已删除用户 ${qq}`
 }
 
-export async function adminSignallHandler(ctx: Context, _userId: string): Promise<string> {
+export async function adminSignallHandler(ctx: Context): Promise<string> {
   const users = await ctx.database.get('user', {}, ['id', 'skland_token'])
   let count = 0
   for (const u of users) {
@@ -85,6 +86,9 @@ export async function adminGrantHandler(
   const [qq, permission] = args
   const targetId = `milky:${qq}`
   await grantPermission(ctx.database, targetId, permission, userId)
+  if (permission === 'admin') {
+    await ctx.database.set('user', qq, { authority: 4 })
+  }
   return `✅ 已授予 ${qq} 权限: ${permission}`
 }
 
@@ -99,6 +103,9 @@ export async function adminRevokeHandler(
   const [qq, permission] = args
   const targetId = `milky:${qq}`
   await revokePermission(ctx.database, targetId, permission)
+  if (permission === 'admin') {
+    await ctx.database.set('user', qq, { authority: 1 })
+  }
   return `✅ 已撤销 ${qq} 权限: ${permission}`
 }
 
@@ -116,9 +123,9 @@ export async function adminPermsHandler(
   return perms.length ? `📋 ${qq} 的权限:\n  ${perms.join('\n  ')}` : `${qq} 暂无权限`
 }
 
-export async function adminHealthHandler(ctx: Context, _userId: string): Promise<string> {
+export async function adminHealthHandler(ctx: Context): Promise<string> {
   const issues: string[] = []
-  const encKey: string = (ctx.config as any)?.encryptionKey ?? process.env.SKLAND_ENCRYPTION_KEY ?? ''
+  const encKey = getEncryptionKey(ctx)
   issues.push(encKey ? '✅ encryptionKey 已配置' : '❌ encryptionKey 未配置')
 
   const bots = ctx.bots

@@ -1,6 +1,5 @@
 import type { Context } from 'koishi'
 import { getEncryptionKey } from '../config'
-import { getUserPermissions, grantPermission, revokePermission } from '../database/permission'
 import { signHandler } from './sign'
 
 export async function adminListHandler(ctx: Context): Promise<string> {
@@ -77,50 +76,31 @@ export async function adminSignallHandler(ctx: Context): Promise<string> {
 
 export async function adminGrantHandler(
   ctx: Context,
-  userId: string,
-  args: string[],
+  qq: string,
 ): Promise<string> {
-  if (args.length < 2) {
-    return '用法: /skland admin grant <qq> <权限名>'
-  }
-  const [qq, permission] = args
   const targetId = `milky:${qq}`
-  await grantPermission(ctx.database, targetId, permission, userId)
-  if (permission === 'admin') {
-    await ctx.database.set('user', qq, { authority: 4 })
-  }
-  return `✅ 已授予 ${qq} 权限: ${permission}`
+  await ctx.database.set('user', targetId, { authority: 4 })
+  return `✅ 已授予 ${qq} 管理员权限`
 }
 
 export async function adminRevokeHandler(
   ctx: Context,
-  _userId: string,
-  args: string[],
+  qq: string,
 ): Promise<string> {
-  if (args.length < 2) {
-    return '用法: /skland admin revoke <qq> <权限名>'
-  }
-  const [qq, permission] = args
   const targetId = `milky:${qq}`
-  await revokePermission(ctx.database, targetId, permission)
-  if (permission === 'admin') {
-    await ctx.database.set('user', qq, { authority: 1 })
-  }
-  return `✅ 已撤销 ${qq} 权限: ${permission}`
+  await ctx.database.set('user', targetId, { authority: 1 })
+  return `✅ 已撤销 ${qq} 管理员权限`
 }
 
 export async function adminPermsHandler(
   ctx: Context,
-  _userId: string,
-  args: string[],
+  qq: string,
 ): Promise<string> {
-  const qq = args[0]
-  if (!qq) {
-    return '用法: /skland admin perms <qq>'
-  }
   const targetId = `milky:${qq}`
-  const perms = await getUserPermissions(ctx.database, targetId)
-  return perms.length ? `📋 ${qq} 的权限:\n  ${perms.join('\n  ')}` : `${qq} 暂无权限`
+  const rows = await ctx.database.get('user', targetId, ['authority'])
+  const auth = (rows[0] as any)?.authority ?? 1
+  const label = auth >= 3 ? `管理员 (${auth})` : `普通用户 (${auth})`
+  return `📋 ${qq} 的权限等级: ${label}`
 }
 
 export async function adminHealthHandler(ctx: Context): Promise<string> {

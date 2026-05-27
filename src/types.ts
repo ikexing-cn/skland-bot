@@ -1,4 +1,4 @@
-import type { SklandAccount, SklandGroup, SklandPermission } from './database/schema'
+import type { SklandAccount, SklandGroup } from './database/schema'
 
 declare module 'koishi' {
   interface User {
@@ -8,7 +8,6 @@ declare module 'koishi' {
   }
 
   interface Tables {
-    skland_permission: SklandPermission
     skland_account: SklandAccount
     skland_account_attendance: SklandAccountAttendance
     skland_account_endfield: SklandAccountEndfield

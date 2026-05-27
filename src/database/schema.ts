@@ -6,14 +6,6 @@ export interface SklandUserFields {
   skland_created_at: number
 }
 
-export interface SklandPermission {
-  id: number
-  user_id: string
-  permission: string
-  granted_by: string
-  created_at: number
-}
-
 export interface SklandAccount {
   id: number
   user_id: string
@@ -47,18 +39,6 @@ export function defineSchema(ctx: Context) {
     skland_token: { type: 'text', initial: '' },
     skland_disabled: { type: 'json', initial: [] },
     skland_created_at: { type: 'integer', initial: 0 },
-  })
-
-  // 权限表
-  ctx.model.extend('skland_permission', {
-    id: { type: 'unsigned', nullable: false },
-    user_id: 'string',
-    permission: 'string',
-    granted_by: 'string',
-    created_at: 'integer',
-  }, {
-    autoInc: true,
-    primary: 'id',
   })
 
   // 子账号基表

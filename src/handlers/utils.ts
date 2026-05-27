@@ -2,7 +2,6 @@ import type { Context } from 'koishi'
 import type { ParsedAccount } from '../skland/types'
 import { getEncryptionKey } from '../config'
 import { encrypt } from '../crypto'
-import { BasicPerms, grantPermission } from '../database/permission'
 
 export interface SaveBindingOptions {
   disabledKeys?: string[]
@@ -83,10 +82,6 @@ export async function saveBinding(
         updated_at: now,
       })
     }
-  }
-
-  for (const perm of BasicPerms) {
-    await grantPermission(ctx.database, userId, perm, 'system')
   }
 
   const gameNames = [...new Set(allAccounts.map(a => a.app_name))]

@@ -1,0 +1,28 @@
+{
+  "name": "skland-bot",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "koishi run",
+    "start": "koishi run",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "dependencies": {
+    "@koishijs/cli": "^4.10.10",
+    "@koishijs/plugin-database-sqlite": "^4.7.0",
+    "@koishijs/plugin-help": "^2.4.6",
+    "@koishijs/plugin-http": "^0.6.3",
+    "@koishijs/plugin-proxy-agent": "^0.3.3",
+    "@koishijs/plugin-server": "^3.2.9",
+    "koishi": "^4.18.11",
+    "koishi-plugin-adapter-milky": "^0.1.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^9.0.0",
+    "eslint": "^10.4.0",
+    "typescript": "^6.0.3"
+  }
+}

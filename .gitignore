@@ -1,0 +1,9 @@
+node_modules/
+lib/
+data/
+llbot/
+.vscode/
+scripts/
+koishi.yml
+*.har
+*.db

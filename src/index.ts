@@ -25,11 +25,7 @@ export function apply(ctx: Context, config: BackendConfig) {
   // ─── 前置中间件：注入 session.user.authority（Milky 不填充） ───────
   ctx.middleware(async (session, next) => {
     if (session.userId) {
-      const [u] = await ctx.database.get('user', session.userId, ['authority'])
-      if (u) {
-        session.user ??= {} as any
-        ;(session.user as any).authority = u.authority
-      }
+      await session.observeUser(['authority'])
     }
     return next()
   }, true)
@@ -61,7 +57,11 @@ export function apply(ctx: Context, config: BackendConfig) {
     if (command.name !== 'skland')
       return
 
-    const children = command.children as any[]
+    // 保存 children 并清空，阻止 Koishi 默认 formatCommands 渲染
+    command._savedChildren = command._savedChildren || [...command.children]
+    command.children.length = 0
+
+    const children = command._savedChildren as any[]
     const userCmds = children.filter((c: any) => {
       if (c.name === 'skland.帮助')
         return false
@@ -78,13 +78,16 @@ export function apply(ctx: Context, config: BackendConfig) {
     for (const child of userCmds) {
       const displayName = `/${child.name.replace(/\./g, ' ')}`
       output.push(`  ${displayName}`)
+      const parts: string[] = []
       const desc = session.text([`commands.${child.name}.description`, ''])
       if (desc && desc !== 'undefined')
-        output.push(`    ${desc}`)
+        parts.push(desc)
       if (child.config?._aliases?.length)
-        output.push(`    [别名：${child.config._aliases.join('、')}]`)
+        parts.push(`[别名：${child.config._aliases.join(', ')}]`)
       if (child.config?._scope === 'private')
-        output.push('    [仅限私聊]')
+        parts.push('[仅限私聊]')
+      if (parts.length)
+        output.push(`    ${parts.join(' · ')}`)
     }
   })
 

@@ -26,7 +26,8 @@ import { unbindHandler } from '../handlers/unbind'
 import { createCommand } from './factory'
 
 export function registerAllCommands(ctx: Context) {
-  ctx.command('skland', '森空岛签到工具').alias('森空岛').usage('快速上手：\n  1. /skland bind <token>         绑定鹰角通行证\n  2. /skland login-phone <手机号>  手机号登录\n  3. /skland login-qr             扫码登录\n  4. /skland refresh              同步角色列表\n  5. /skland sign                 执行签到')
+  ctx.command('skland', '森空岛签到工具').alias('森空岛')
+    .usage('登录方式：/skland bind <token> | login-phone <手机号> | login-qr')
 
   // ─── 用户命令 ───────
 
@@ -208,7 +209,7 @@ export function registerAllCommands(ctx: Context) {
   })
 
   // 隐藏 skland.group 父命令
-  ;(ctx as any).command('skland.group').hidden()
+  ;(ctx as any).command('skland.group').config.hidden = true
 
   // ─── 管理员命令 ───────
 

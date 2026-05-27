@@ -23,7 +23,7 @@ export function createCommand(ctx: Context, def: CommandDef) {
   cmd.config._scope = def.scope ?? 'both'
 
   if (def.hidden)
-    cmd.hidden()
+    (cmd as any).config.hidden = true
 
   if (def.authority != null)
     cmd.config.authority = def.authority

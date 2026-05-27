@@ -55,3 +55,27 @@ sendGroupMessage(groupId, segments)  => POST /api/send_group_message    { group_
 ## 连接状态
 
 WsClient 启动后自动重试，默认 `retryInterval = 5000ms`，`retryTimes = 6`，`retryLazy = 60000ms`。
+
+## session.user.authority 不填充
+
+Milky adapter 只设置 `session.user.id` 和 `session.user.avatar`，**不设置 `authority`**。
+
+```ts
+// Milky adapter 中 session.user 的结构
+payload.user = {
+  id: input.sender_id.toString(),
+  avatar: `https://q.qlogo.cn/headimg_dl?dst_uin=${input.sender_id}&spec=640`
+}
+// ⚠ 没有 authority 字段
+```
+
+**修复**：前置中间件 `session.observeUser(['authority'])` 从 DB 加载：
+
+```ts
+ctx.middleware(async (session, next) => {
+  await session.observeUser(['authority'])
+  return next()
+}, true)
+```
+
+**注意**：不能用 `session.user = { ... }` 直接赋值——`session.user` 是 Koishi Observer 对象，覆盖会破坏 `$update`/`$merge` 方法。

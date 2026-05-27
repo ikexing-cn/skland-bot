@@ -4,78 +4,64 @@
 
 ```
 src/
-├── index.ts           ← 插件入口：Bot + DB + 命令 + 中间件 + 事件
+├── index.ts           ← 插件入口：Bot + DB + 命令 + 中间件 + help 事件
 ├── command/
-│   ├── factory.ts     ← createCommand() 工厂（组合式）
-│   └── registry.ts    ← 命令元信息注册表
+│   ├── factory.ts     ← createCommand() 工厂（组合式，注入 authority/scope）
+│   └── commands.ts    ← 所有命令注册
 ├── database/
-│   ├── schema.ts      ← 所有表定义
-│   └── permission.ts  ← 权限系统（树状继承）
+│   └── schema.ts      ← 所有表定义
 ├── skland/
-│   ├── types.ts       ← API 响应类型（零 any）
-│   ├── auth.ts        ← getCredAndSignToken
+│   ├── types.ts       ← API 响应类型
+│   ├── auth.ts        ← getCredAndSignToken + resolveAuthAndBindings
 │   ├── sign.ts        ← computeSign + signedRequest
 │   ├── api.ts         ← 所有 API 调用
-│   └── parser.ts      ← 绑定解析 → account_key
-├── handlers/          ← 纯业务逻辑
+│   ├── parser.ts      ← 绑定解析 → account_key
+│   └── weblogin.ts    ← 手机号/扫码登录 API
+├── handlers/
+│   ├── utils.ts       ← saveBinding() 共享绑定逻辑
+│   ├── login.ts       ← 登录状态机
+│   └── *.ts           ← 各业务 handler
+├── config.ts          ← 配置 schema + getEncryptionKey/getSignTime
 └── crypto.ts          ← AES-256-GCM
 ```
 
 ## createCommand 组合式设计
 
-类似 Vue3 composable，一次调用完成所有注册：
-
 ```typescript
 createCommand(ctx, {
   name: 'skland.sign',
-  aliases: ['签到', '森空岛签到'],
+  aliases: ['签到'],
   description: '执行签到',
-  permission: 'skland.sign',
-  scope: 'both',            // 'private' | 'both'
+  authority: 3,          // 管理员命令用 3，用户命令不设
+  scope: 'both',         // 'private' | 'both'
+  hidden: true,          // Koishi help 中隐藏（群组命令等）
   args: '[game]',
   usage: ['game 可选: arknights / endfield'],
-  example: ['/skland sign', '/skland sign arknights'],
-  children: [
-    { aliases: ['明日方舟签到'], handler: ... },
-    { aliases: ['终末地签到'], handler: ... },
-  ],
+  example: ['/skland sign'],
   handler: (session, [game]) => signHandler(...),
 })
 ```
 
-工厂内部完成：
-1. `ctx.command(name + args, description)` 注册主命令
-2. `cmd.alias(alias)` 注册别名（不创建独立命令）
-3. `cmd.usage()` / `cmd.example()` 注册用法和示例
-4. `cmd.before()` 注册 scope 检查和权限检查
-5. `registerMeta()` 写入元信息表（供 help 格式化）
+工厂内部：
+1. `ctx.command(name + args, description)` 注册
+2. `cmd.alias(alias)` 注册别名
+3. `cmd.config.authority = N` → Koishi 自动拦截 + help 过滤
+4. `cmd.config.hidden = true` → help 中隐藏
+5. `cmd.before()` 注册 scope 检查（'private' → 群聊拦截）
 
-## 权限树
+## 权限系统
+
+**已删除自建权限系统，切换到 Koishi 原生 `authority`**。
 
 ```
-admin
-├── manage_users
-├── signall
-├── basic
-│   ├── skland.sign
-│   ├── skland.bind
-│   ├── skland.toggle
-│   ├── skland.unbind
-│   ├── skland.accounts
-│   ├── skland.refresh
-│   └── skland.status
+authority >= 3  → 管理员
+authority 1     → 普通用户（默认）
 ```
 
-通过 `checkPermission(db, userId, permission)` 递归检查父权限。
-
-```typescript
-// 继承解析逻辑
-for (const [parent, children] of Object.entries(PERMISSION_TREE)) {
-  if (children.includes(permission)) {
-    if (await checkPermission(db, userId, parent)) return true
-  }
-}
-```
+- 用户命令：无 `authority` 限制，handler 自己检查 token 存在性
+- 管理员命令：`authority: 3`，Koishi 自动拦截 + help 过滤
+- 授权：`/skland admin grant <qq>` → `db.set('user', id, { authority: 4 })`
+- 启动 seed：`adminUsers` 配置 → 自动 `db.set('user', id, { authority: 4 })`
 
 ## 子账号分表
 
@@ -97,24 +83,34 @@ skland_account_endfield     ← 终末地专用子表
 中间件按序检查：
 
 ```
-1. 群聊 + 非 skland 命令 → 放行
-2. 群聊 + skland.group.* → 放行
-3. 群聊 + 未在白名单 → 静默忽略（不返回任何内容）
+1. 非 skland 命令 → 放行
+2. skland.group.* → 放行
+3. 群聊 + 未在白名单 → 静默忽略
 4. 群聊 + 在白名单 → 放行
 ```
 
-## 命令可见性控制
+## 命令可见性
 
-`help skland` 显示用户命令。`help skland admin` 显示管理员命令（对所有用户隐藏，需要主动访问）。
+- 用户命令：`/skland help` 列出所有用户命令
+- 管理员命令：Koishi help 插件自动按 `authority` 过滤
+- 隐藏命令：`hidden: true` + `help -H` 可见
+- help 事件：自建 `help/command` handler 格式化子命令列表（同步操作，禁用 async）
 
-在 `help/command` 事件中用 `filter` 过滤 `skland.admin.` 开头的命令。
+## 共享 helper
+
+| 函数 | 位置 | 消除重复 |
+|------|------|---------|
+| `getEncryptionKey(ctx)` | `config.ts` | 9 处 `(ctx.config as any)` |
+| `resolveAuthAndBindings(token)` | `skland/auth.ts` | 4 处 auth→bindings→parse |
+| `saveBinding(...)` | `handlers/utils.ts` | bind + login 两处绑定逻辑 |
 
 ## 加密密钥配置
 
 ```yaml
 ./lib:
-  encryptionKey: "xxx"       # 32 bytes hex
-  adminUsers: ["milky:xxx"]  # 裸 QQ 号（配置中含平台前缀，seed 时自动去掉）
+  encryptionKey: "64位hex字符串"   # 32 bytes = 64 hex chars
+  adminUsers: ["milky:xxx"]       # 管理员 QQ 号（含平台前缀）
+  signTime: "04:00"               # 定时签到时间
 ```
 
-所有 handler 通过 `(ctx.config as any)?.encryptionKey` 读取，注意 **没有 `skland` 嵌套层**。
+通过 `getEncryptionKey(ctx)` 统一读取，fallback 到 `process.env.SKLAND_ENCRYPTION_KEY`。

@@ -26,8 +26,7 @@ import { unbindHandler } from '../handlers/unbind'
 import { createCommand } from './factory'
 
 export function registerAllCommands(ctx: Context) {
-  ctx.command('skland', '森空岛签到工具').alias('森空岛')
-    .usage('登录方式：/skland bind <token> | login-phone <手机号> | login-qr')
+  ctx.command('skland', '森空岛签到工具').alias('森空岛').usage('登录方式：/skland bind <token> | login-phone <手机号> | login-qr')
 
   // ─── 用户命令 ───────
 

@@ -103,3 +103,52 @@ String(ctx.i18n.get(key))
 // ✅ session.text() 直接返回字符串
 session.text([`commands.${name}.description`, ''])
 ```
+
+## Authority 权限（替代自建权限系统）
+
+```typescript
+// 管理员命令——Koishi 自动拦截 + help 隐藏
+cmd.config.authority = 3
+
+// 用户命令——无限制，handler 自己检查
+// 不设 authority，默认所有人可访问
+```
+
+授权时直接写 `user.authority`：
+```typescript
+await ctx.database.set('user', userId, { authority: 4 })  // 管理员
+await ctx.database.set('user', userId, { authority: 1 })  // 普通用户
+```
+
+**注意**：Milky adapter 不填充 `session.user.authority`，需前置中间件 `session.observeUser(['authority'])` 加载。
+
+## cmd.hidden() 不存在
+
+```typescript
+// ❌ Koishi 4.18 没有此方法
+cmd.hidden()
+
+// ✅ 设置 config
+cmd.config.hidden = true
+```
+
+## session.user 是 Observer
+
+```typescript
+// ❌ 覆盖 Observer → $update/$merge 报错
+session.user = { authority: 4 }
+
+// ✅ 用 Koishi 原生 API
+await session.observeUser(['authority'])
+```
+
+## createCommand 工厂 vs ctx.command 直接调用
+
+```typescript
+// 通过 createCommand（推荐）——自动注入 authority/scope/hidden
+createCommand(ctx, { name: 'skland.sign', authority: 3, ... })
+
+// 直接 ctx.command——需要手动处理
+ctx.command('skland.admin', '管理员操作')
+// 不经过 createCommand，需要手动设 config
+```

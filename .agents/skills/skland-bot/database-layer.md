@@ -99,3 +99,27 @@ ctx.model.extend('skland_group', {
 ```
 
 `group_id` 存储完整格式如 `'milky:925260171'`。
+
+## skland_permission 表已删除
+
+权限系统已切换为 Koishi 原生 `authority`：
+
+- `user.authority = 4` → 管理员
+- `user.authority = 1` → 普通用户
+- `skland_permission` 表已删除，不再使用
+
+## Observer 模式（session.user）
+
+Koishi 有内置的观察者模式，自动脏追踪 + 批量写入：
+
+```typescript
+// ❌ 手动 get/set —— 性能差，多次 DB 调用
+const [u] = await ctx.database.get('user', userId, ['skland_token'])
+await ctx.database.set('user', userId, { skland_token: newValue })
+
+// ✅ Observer 模式 —— Koishi 在中间件结束后自动合并写入
+await session.observeUser(['skland_token'])
+session.user.skland_token = newValue
+```
+
+**当前状态**：项目仍然使用手动 `get/set` 模式。Observer 模式是后续优化方向，可大幅减少 DB 调用。

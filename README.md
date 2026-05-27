@@ -4,6 +4,16 @@
 
 基于 [Koishi](https://koishi.chat) + [Milky](https://github.com/SaltifyDev/milky) (LLBot) 协议。
 
+## 架构链路
+
+```
+QQ 客户端 ←→ LLBot (Milky) ←WebSocket→ Koishi
+                                      ↓
+                                 skland-bot 插件
+                                      ↓
+                              森空岛 API (签到/绑定/登录)
+```
+
 ## 功能
 
 - 🔄 **自动签到** — 明日方舟、终末地每日签到
@@ -16,19 +26,19 @@
 
 ## 快速开始
 
-## 前置条件
+### 前置条件
 
 1. LLBot（LuckyLilliaBot）已运行，Milky HTTP API 在 `127.0.0.1:3010`
 2. Node.js >= 22
 3. pnpm
 
-## 安装
+### 安装
 
 ```bash
 pnpm install
 ```
 
-## 配置
+### 配置
 
 复制 `koishi.example.yml` → `koishi.yml`：
 
@@ -51,7 +61,7 @@ plugins:
 openssl rand -hex 32
 ```
 
-## 启动
+### 启动
 
 ```bash
 pnpm run dev
@@ -59,7 +69,7 @@ pnpm run dev
 
 ## 命令
 
-## 用户命令
+### 用户命令
 
 | 命令 | 别名 | 说明 |
 |------|------|------|
@@ -73,7 +83,7 @@ pnpm run dev
 | `/skland refresh` | 刷新 | 从森空岛同步角色列表 |
 | `/skland status` | 签到状态 | 查看绑定概况 |
 
-## 管理员命令（仅管理员可见）
+### 管理员命令（仅管理员可见）
 
 | 命令 | 说明 |
 |------|------|
@@ -86,20 +96,68 @@ pnpm run dev
 | `/skland admin perms <qq>` | 查看用户权限 |
 | `/skland admin health` | 健康检查 |
 
-## 架构
+## 森空岛 API 对照
+
+### 签到
+
+| | 明日方舟 | 终末地 |
+|---|---|---|
+| **角色签到端点** | `POST /api/v1/game/attendance` | `POST /api/v1/game/endfield/attendance` |
+| **body** | `{"uid":"...","gameId":"..."}` | 空 |
+| **额外 Header** | 无 | `sk-game-role: 3_{roleId}_{serverId}` |
+| **签名 platform** | `"1"` | `"3"` |
+| **签名 dId** | 随机 UUID (base64) | `""`（空字符串） |
+| **签名 vName** | `"1.5.1"` | `"1.0.0"` |
+| **登岛检票 gameId** | `"1"` | `"3"` |
+
+### 认证流程
+
+```
+Token → POST as.hypergryph.com/user/oauth2/v2/grant → code
+code  → POST zonai.skland.com/web/v1/user/auth/generate_cred_by_code → cred + signToken
+```
+
+### 签名算法
+
+```
+sign = MD5(HMAC-SHA256(signToken, path + body + timestamp + headerCA_json))
+```
+
+### 响应码
+
+| code | 含义 |
+|------|------|
+| 0 | 成功（含奖励） |
+| 10001 | 今日已签到 |
+| 其他 | 失败，查看 message |
+
+## 项目结构
 
 ```
 src/
-├── index.ts           ← 插件入口
-├── command/           ← 命令注册 + 工厂
-├── database/          ← 表定义
-├── skland/            ← 森空岛 API（认证、签到、登录）
-├── handlers/          ← 业务逻辑
-├── config.ts          ← 配置 + helpers
-└── crypto.ts          ← AES-256-GCM
+├── index.ts           ← 插件入口：Bot、中间件、authority 注入、help 事件
+├── command/           ← 命令注册 + createCommand 工厂
+├── database/          ← 表定义 (schema.ts)
+├── skland/            ← 森空岛 API
+│   ├── auth.ts        ← 认证 + resolveAuthAndBindings 流水线
+│   ├── sign.ts        ← HMAC-SHA256 签名 + signedRequest
+│   ├── api.ts         ← getBindings / signAttendance 等
+│   ├── parser.ts      ← 绑定解析 → account_key
+│   ├── types.ts       ← API 响应类型 + CHECKIN_MAP
+│   └── weblogin.ts    ← 手机号 / 扫码登录 API
+├── handlers/          ← 业务逻辑 (sign, bind, login, ...)
+├── config.ts          ← 配置 schema + getEncryptionKey helper
+└── crypto.ts          ← AES-256-GCM 加解密
 ```
 
 详见 `.agents/skills/skland-bot/architecture.md`。
+
+## 参考项目
+
+- [xjwwjx/skland-auto-sign](https://github.com/xjwwjx/skland-auto-sign) — Python 签到实现（本项目 TS 实现的参考来源）
+- [ProbiusOfficial/Skland_API](https://github.com/ProbiusOfficial/Skland_API) — 森空岛 API 文档（已归档）
+- [Milky](https://github.com/SaltifyDev/milky) — QQ 机器人协议端
+- [Koishi](https://koishi.chat) — 跨平台聊天机器人框架
 
 ## 开发
 

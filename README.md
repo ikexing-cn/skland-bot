@@ -150,7 +150,7 @@ src/
 └── crypto.ts          ← AES-256-GCM 加解密
 ```
 
-详见 `.agents/skills/skland-bot/architecture.md`。
+详见 `.agents/skills/skland-bot/reference/architecture.md`。
 
 ## 参考项目
 

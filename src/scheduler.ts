@@ -92,7 +92,7 @@ export function startScheduler(ctx: Context) {
 
           const msg = `📋 定时签到完成\n成功 ${successCount} / 已签 ${alreadyCount} / 失败 ${failedCount}`
           ctx.bots.forEach((bot) => {
-            bot.sendMessage(user.id as any as string, msg).catch((e: any) => ctx.logger('skland').warn(`定时推送失败: ${e.message}`))
+            bot.sendMessage(String(user.id), msg).catch((e: any) => ctx.logger('skland').warn(`定时推送失败: ${e.message}`))
           })
         }
         catch (e: any) {

@@ -68,7 +68,7 @@ export async function adminSignallHandler(ctx: Context): Promise<string> {
     if (!u.skland_token) {
       continue
     }
-    await signHandler(ctx, u.id as any as string)
+    await signHandler(ctx, String(u.id))
     count++
   }
   return `✅ 已为 ${count} 个用户执行签到`
